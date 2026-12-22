@@ -25,9 +25,11 @@ class Settings(BaseSettings):
 
     # Measured 2026-07-23: aggregate throughput on a Spark plateaus at ~16 concurrent
     # requests (~160 tok/s). Beyond that, latency grows linearly while throughput stays
-    # flat -- the extra requests simply queue inside Ollama. Admitting more than this
-    # per host buys nothing and destroys the latency signal in experiment results.
-    slots_per_host: int = 16
+    # flat -- the extra requests simply queue inside Ollama. Admitting more than Ollama
+    # runs at once buys nothing, commits a call to a Spark before one is free, and destroys
+    # the latency signal in experiment results. Since 2026-12-22 the Sparks run 8
+    # (OLLAMA_NUM_PARALLEL), so that qwen3.8 fits in memory; keep the two equal.
+    slots_per_host: int = 8
 
     request_timeout_s: float = 300.0
     health_check_interval_s: float = 30.0

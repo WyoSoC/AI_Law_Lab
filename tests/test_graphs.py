@@ -313,15 +313,19 @@ async def test_agent_reads_online_and_cites_a_saved_copy():
     assert "search_databases" in tools, f"agent never searched the databases: {tools}"
     assert "search_web" not in tools                              # not allowed in this run
     assert result["searches"] and result["searches"][0]["kind"] == "databases"
-    if "read" in tools and result["fetched"]:
-        f = result["fetched"][0]
+    # Keeping a copy is the agent's choice; what it only read is recorded by address and hash.
+    for f in result["fetched"]:
+        assert f["url"] and f["retrieved_at"] and (f["kept"] or (f["fingerprint"] and not f["document_id"]))
+    kept = [f for f in result["fetched"] if f["kept"]]
+    if kept:
+        f = kept[0]
         doc = await fetch_one("SELECT corpus, metadata FROM documents WHERE id=%s", (f["document_id"],))
         # A document read before (by this test's earlier runs) is reused, not saved twice.
         assert doc["corpus"] == "test-fetched" and doc["metadata"]["fetched_by_run"]
         pinned = await fetch_one("SELECT version FROM run_libraries WHERE run_id=%s AND corpus=%s",
                                  (run_id, "test-fetched"))
         assert pinned and pinned["version"] >= f["version"]
-        assert all(s["corpus"] == "test-fetched" for s in result["sources"])
+        assert all((s.get("corpus") or "test-fetched") == "test-fetched" for s in result["sources"])
 
 
 async def test_library_queries_run_against_the_database():

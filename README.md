@@ -67,9 +67,16 @@ Benchmarking (`scripts/bench_sparks.py`, 2026-07-23) found:
 50 concurrent requests complete without error, but **throughput plateaus at ~16**. Past
 that, requests queue inside Ollama: latency grows linearly while throughput stays flat.
 
-The router therefore admits at most `slots_per_host` (default 16) per host — ~32 across
+Since 2026-12-22 Ollama on each Spark runs 8 requests at once (`OLLAMA_NUM_PARALLEL=8`): it
+reserves context for every slot, and 24 slots of `qwen3.8` filled a Spark's memory and froze it.
+
+The router therefore admits at most `slots_per_host` (default 8, to match) per host — 16 across
 the cluster — and queues the rest itself, recording queue-wait separately from model-eval
 time. Without that split, a run that was merely waiting looks like a run that was slow.
+
+Work is shared between the Sparks: a call goes to the less busy one, or, when they are equally
+busy, to the one that has done less in the last while. A conversation stays on the Spark that
+already holds its context unless that one is clearly busier.
 
 Re-run the benchmark after any hardware or Ollama change and update
 `AILAWLAB_SLOTS_PER_HOST`.

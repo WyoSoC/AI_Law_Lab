@@ -15,12 +15,20 @@ experiment timings interpretable and gives backpressure a place to live.
 Host selection is least-loaded-first among healthy hosts, which self-balances better
 than round-robin when requests have wildly different prompt sizes -- as they do when
 one agent is summarizing a 200-page contract and another is emitting a one-line reply.
+Between equally busy hosts, the one that has done less work lately goes next; without
+that, work arriving one call at a time all went to the first host in the list.
+
+A conversation stays with the Spark that has been serving it unless that one is clearly
+busier, because its context is already read in there (Ollama keeps the prefix) and
+another Spark would have to read all of it again.
 """
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -30,6 +38,10 @@ import httpx
 from .config import settings
 
 log = logging.getLogger(__name__)
+
+WORK_HALF_LIFE_S = 600      # how fast work done stops counting when choosing between idle hosts
+STAY_MARGIN = 1             # a conversation stays put while its host has at most this many more
+CONVERSATIONS_KEPT = 2000
 
 
 @dataclass
@@ -72,6 +84,14 @@ class HostState:
     total_requests: int = 0
     total_errors: int = 0
     last_checked: float = 0.0
+    work_s: float = 0.0             # seconds spent serving, fading with WORK_HALF_LIFE_S
+    work_at: float = 0.0
+
+    def recent_work(self, now: float) -> float:
+        return self.work_s * 0.5 ** (max(0.0, now - self.work_at) / WORK_HALF_LIFE_S)
+
+    def add_work(self, seconds: float, now: float) -> None:
+        self.work_s, self.work_at = self.recent_work(now) + seconds, now
 
     @property
     def name(self) -> str:
@@ -80,6 +100,26 @@ class HostState:
 
 class NoHealthyHostsError(RuntimeError):
     pass
+
+
+def conversation_key(model: str, messages: list[dict[str, Any]]) -> str | None:
+    """What identifies a conversation as it grows: its model and its first two messages. None
+    for a lone message, which nothing follows. Pure."""
+    if len(messages) < 2:
+        return None
+    opening = "\x00".join([model, *(str(m.get("content") or "") for m in messages[:2])])
+    return hashlib.sha256(opening.encode("utf-8", "replace")).hexdigest()
+
+
+def choose_host(hosts: list[HostState], now: float, served_by: HostState | None = None) -> HostState:
+    """The host for the next call, from the healthy ones: the least busy, then the one with
+    less recent work; or the one already serving this conversation, while it has room and is
+    not clearly busier. Pure."""
+    open_hosts = [h for h in hosts if not h.slots.locked()] or hosts
+    best = min(open_hosts, key=lambda h: (h.in_flight, h.recent_work(now), h.total_requests))
+    if served_by in open_hosts and served_by.in_flight <= best.in_flight + STAY_MARGIN:
+        return served_by
+    return best
 
 
 class LLMRouter:
@@ -93,6 +133,7 @@ class LLMRouter:
         ]
         self._client: httpx.AsyncClient | None = None
         self._lock = asyncio.Lock()
+        self._conversations: OrderedDict[str, HostState] = OrderedDict()
         self._global_capacity = self.slots_per_host * len(self.hosts)
         self._global_slots = asyncio.Semaphore(self._global_capacity)
 
@@ -149,7 +190,7 @@ class LLMRouter:
     # ------------------------------------------------------------------ admission
 
     @asynccontextmanager
-    async def _acquire(self):
+    async def _acquire(self, conversation: str | None = None):
         """Admit one request, yielding (host, queue_wait_ms).
 
         Two stages, deliberately:
@@ -158,7 +199,7 @@ class LLMRouter:
            host capacity, so total in-flight work never exceeds what the cluster can
            actually run concurrently. Waiting here *is* the backpressure, and the time
            spent is what gets reported as queue_wait_ms.
-        2. Once admitted, pick the least-loaded healthy host. By construction a slot is
+        2. Once admitted, pick a healthy host (choose_host). By construction a slot is
            essentially always free, so this rarely blocks -- but the per-host semaphore
            is still held to keep the invariant true if a host is parked mid-flight.
 
@@ -178,11 +219,19 @@ class LLMRouter:
                         f"no healthy Ollama hosts among {[h.name for h in self.hosts]}"
                     )
 
-            host = min(healthy, key=lambda h: h.in_flight)
+            host = choose_host(healthy, time.monotonic(), self._conversations.get(conversation))
             await host.slots.acquire()
+            if conversation:
+                self._conversations[conversation] = host
+                self._conversations.move_to_end(conversation)
+                while len(self._conversations) > CONVERSATIONS_KEPT:
+                    self._conversations.popitem(last=False)
+            started = time.monotonic()
             try:
                 yield host, int((time.perf_counter() - t0) * 1000)
             finally:
+                now = time.monotonic()
+                host.add_work(now - started, now)
                 host.slots.release()
 
     async def _resize_global(self) -> None:
@@ -239,7 +288,7 @@ class LLMRouter:
         if format is not None:
             body["format"] = format
 
-        async with self._acquire() as (host, queue_wait_ms):
+        async with self._acquire(conversation_key(body["model"], messages)) as (host, queue_wait_ms):
             host.in_flight += 1
             host.total_requests += 1
             try:
