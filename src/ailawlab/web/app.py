@@ -1074,7 +1074,7 @@ async def corpus_upload(request: Request,
     """Add one or more uploaded PDFs or text files to a corpus."""
     corpus = corpus.strip() or "default"
     store = Corpus(await get_router(), name=corpus, added_by=user_id(request))
-    added, refused, unsupported = [], [], []
+    added, refused, unsupported, failed = [], [], [], []
     for upload in files:
         name = upload.filename or "upload"
         if not name.lower().endswith(UPLOAD_SUFFIXES):
@@ -1082,19 +1082,24 @@ async def corpus_upload(request: Request,
             unsupported.append(name)
             continue
         raw = await upload.read()
-        if name.lower().endswith(".pdf"):
-            import tempfile
+        try:
+            if name.lower().endswith(".pdf"):
+                import tempfile
 
-            with tempfile.NamedTemporaryFile(suffix=".pdf", delete=True) as tmp:
-                tmp.write(raw)
-                tmp.flush()
-                # Keep the original filename as the title; the temp path is meaningless.
-                doc_id = await store.add_pdf(Path(tmp.name), title=Path(name).stem,
-                                             source_uri=name)
-        else:
-            text = raw.decode("utf-8", errors="replace")
-            doc_id = await store.add_document(title=Path(name).stem, text=text,
-                                              doc_type="text", source_uri=name)
+                with tempfile.NamedTemporaryFile(suffix=".pdf", delete=True) as tmp:
+                    tmp.write(raw)
+                    tmp.flush()
+                    # Keep the original filename as the title; the temp path is meaningless.
+                    doc_id = await store.add_pdf(Path(tmp.name), title=Path(name).stem,
+                                                 source_uri=name)
+            else:
+                text = raw.decode("utf-8", errors="replace")
+                doc_id = await store.add_document(title=Path(name).stem, text=text,
+                                                  doc_type="text", source_uri=name)
+        except Exception:                    # one bad file must not sink the rest
+            log.exception("adding uploaded file %s failed", name)
+            failed.append(name)
+            continue
         (added if doc_id is not None else refused).append(name)
     if added:
         await rag.record_version(corpus, user_id(request))
@@ -1108,6 +1113,10 @@ async def corpus_upload(request: Request,
     if unsupported:
         parts.append("Not added, because only PDF, .txt and .md files can be uploaded: "
                      + ", ".join(f"“{n}”" for n in unsupported) + ".")
+    if failed:
+        parts.append("Not added, because something went wrong while reading or saving it (try "
+                     "again, and tell the lab if it keeps happening): "
+                     + ", ".join(f"“{n}”" for n in failed) + ".")
     msg = quote(" ".join(parts))
     if not added:
         return RedirectResponse(f"{P}/sources?tab=upload&msg={msg}", status_code=303)

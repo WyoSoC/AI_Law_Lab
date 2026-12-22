@@ -15,6 +15,7 @@ from typing import Any
 
 from .config import settings
 from .db import fetch_all, fetch_one, get_pool, jsonb, vec
+from .pdf_text import storable
 from .router import LLMRouter
 
 log = logging.getLogger(__name__)
@@ -142,8 +143,8 @@ class Corpus:
         store), the document is taken back out, so a library never holds a document with
         no passages.
         """
-        # PostgreSQL text cannot hold NUL, which some sources' text contains.
-        text, title = text.replace("\x00", ""), title.replace("\x00", "")
+        # Some sources' text holds NUL or half characters, which cannot be stored.
+        text, title = storable(text), storable(title)
         sha = hashlib.sha256(text.encode()).hexdigest()
         existing = await fetch_one("SELECT id FROM documents WHERE sha256=%s AND corpus=%s "
                                    "AND removed_at IS NULL", (sha, self.name))

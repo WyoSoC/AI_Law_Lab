@@ -102,3 +102,82 @@ def test_an_unreadable_pdf_says_why():
         source_material.from_bytes(b"%PDF-1.5 not really", content_type="application/pdf")
     except source_material.SourceError as e:
         assert "damaged" in str(e) or "No text" in str(e)
+
+
+def _pdf_mapping(letter: str, utf16_hex: str, line: str) -> bytes:
+    """A one-page PDF whose font says `letter` stands for the given UTF-16, as formula fonts do."""
+    cmap = ("/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def "
+            "1 begincodespacerange <00> <FF> endcodespacerange 2 beginbfrange "
+            f"<20> <{ord(letter) - 1:02X}> <0020> "
+            f"<{ord(letter) + 1:02X}> <7E> <{ord(letter) + 1:04X}> endbfrange "
+            f"1 beginbfchar <{ord(letter):02X}> <{utf16_hex}> endbfchar endcmap end end")
+    content = f"BT /F1 12 Tf 60 700 Td ({line}) Tj ET"
+    bodies = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+              ("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+               "/Resources << /Font << /F1 5 0 R >> >> >>"),
+              f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+              "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>",
+              f"<< /Length {len(cmap)} >>\nstream\n{cmap}\nendstream"]
+    out, offsets = "%PDF-1.4\n", []
+    for i, body in enumerate(bodies, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{body}\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(bodies) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+    out += f"trailer\n<< /Size {len(bodies) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    return out.encode("latin-1")
+
+
+FORMULA = "The formula for the forcing of carbon is Q over the area of the surface."
+
+
+def test_formula_characters_come_through_whole():
+    # U+1D453, an italic f: two UTF-16 units, which PDFium hands over one at a time.
+    data = _pdf_mapping("Q", "D835DC53", FORMULA)
+    r = pdf_text.extract(data)
+    assert r.text == FORMULA.replace("Q", "\U0001D453")
+    r.text.encode()                                      # what storing it does
+    assert source_material.from_bytes(data, content_type="application/pdf").text == r.text
+
+
+def test_half_a_character_in_a_pdf_does_not_stop_it_being_stored():
+    r = pdf_text.extract(_pdf_mapping("Q", "D835", FORMULA))
+    r.text.encode()
+    assert r.text.startswith("The formula for the forcing") and r.text.endswith("the surface.")
+
+
+def test_storable_text():
+    assert pdf_text.storable("a\x00b") == "ab"
+    assert pdf_text.storable("x \ud835\udc53 y") == "x \U0001D453 y"
+    assert pdf_text.storable("x \ud835 y \udc53") == "x \ufffd y \ufffd"
+    assert pdf_text.storable("naïve § 7521 \U0001D453 気候") == "naïve § 7521 \U0001D453 気候"
+
+
+async def test_one_bad_file_does_not_sink_the_upload(monkeypatch):
+    from io import BytesIO
+    from types import SimpleNamespace
+    from urllib.parse import unquote
+
+    from fastapi import UploadFile
+
+    from ailawlab.web import app
+
+    class Store:
+        def __init__(self, *a, **k):
+            pass
+
+        async def add_document(self, title, **k):
+            if title == "bad":
+                raise RuntimeError("no")
+            return 1
+
+    async def nothing(*a, **k):
+        return None
+    monkeypatch.setattr(app, "Corpus", Store)
+    monkeypatch.setattr(app, "get_router", nothing)
+    monkeypatch.setattr(app.rag, "record_version", nothing)
+    monkeypatch.setattr(app, "user_id", lambda r: None)
+    files = [UploadFile(BytesIO(b"text"), filename=n) for n in ("one.txt", "bad.txt", "two.txt")]
+    reply = await app.corpus_upload(SimpleNamespace(), files=files, corpus="lib")
+    said = unquote(reply.headers["location"])
+    assert reply.status_code == 303 and "Added 2 documents." in said and "“bad.txt”" in said

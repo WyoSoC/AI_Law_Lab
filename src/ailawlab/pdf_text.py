@@ -60,11 +60,24 @@ class PdfText:
     engine: str = "pdfium"
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def storable(text: str) -> str:
+    """`text` as UTF-8 and PostgreSQL can hold it. A character beyond U+FFFF (the italic
+    letters of formulas, for one) that arrived as its two UTF-16 halves is put back together;
+    a half on its own, which stands for nothing, becomes U+FFFD; NUL is dropped. Pure."""
+    text = text.replace("\x00", "")
+    if not _SURROGATE.search(text):
+        return text
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+
+
 def normalize_text(text: str) -> str:
     """Whitespace as every source is stored: single spaces, paragraphs one blank line apart.
     source_material applies the same to whole documents, so normalizing page by page first
     keeps page offsets true."""
-    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\u200b", "").replace("\x00", "")
+    text = storable(text).replace("\r\n", "\n").replace("\r", "\n").replace("\u200b", "")
     text = re.sub(r"[ \t]+", " ", text)
     return re.sub(r"\n[ \t]*\n\s*", "\n\n", text).strip()
 
@@ -123,7 +136,8 @@ def _fix_pali(textpage, raw, text: str) -> tuple[str, int]:
                 continue
         out.append(ch)
         k += 1
-    return "".join(out), fixed
+    # PDFium counts in UTF-16 units, so a character beyond U+FFFF came as two halves.
+    return storable("".join(out)), fixed
 
 
 def extract(data: bytes) -> PdfText:

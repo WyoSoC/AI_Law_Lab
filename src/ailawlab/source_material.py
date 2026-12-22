@@ -37,7 +37,7 @@ import httpx
 
 from . import pdf_text
 from .config import settings
-from .pdf_text import normalize_text
+from .pdf_text import normalize_text, storable
 from .sources import pdf_title, strip_markup
 
 MAX_REDIRECTS = 5
@@ -303,7 +303,7 @@ def _finish(doc: SourceDoc, max_words: int | None = None) -> SourceDoc:
         doc.warnings.append(f"Only {doc.words} words came through. If that is not the whole "
                             "source, the page may need a login or load its text with "
                             "JavaScript; copy the text and paste it instead.")
-    doc.title = " ".join(doc.title.split())[:300] or "Untitled source"
+    doc.title = " ".join(storable(doc.title).split())[:300] or "Untitled source"
     return doc
 
 

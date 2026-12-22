@@ -40,6 +40,7 @@ from . import keep_rules, site_rules, source_material, sources
 from .config import settings
 from .db import fetch_all, fetch_one, get_pool
 from .grounding import SourceLedger
+from .pdf_text import storable
 from .rag import (
     Corpus,
     Libraries,
@@ -392,7 +393,7 @@ class OnlineReader:
         except Exception as e:  # noqa: BLE001 - a failed read is information for the agent
             log.warning("run %s could not read %s: %s", self.run_id, source, e)
             return f"ERROR: could not read {source}: {e}"
-        doc["text"] = doc["text"].replace("\x00", "")
+        doc["text"], doc["title"] = storable(doc["text"]), storable(doc["title"])
         if not doc["text"].strip():
             return f"ERROR: {source} has no readable text."
         try:
