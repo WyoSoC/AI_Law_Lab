@@ -134,6 +134,7 @@ async def test_a_plan_is_drafted_from_the_brief():
     brief = "Does Wyoming enforce termination-for-convenience clauses that favour only one party?"
     rs = research.research_settings({"choose_libraries": False, "libraries": ["test", "test-regs"]})
     plan = await research.draft_plan(await get_router(), brief, rs)
+    assert plan["model"] == "gemma4:latest"
     assert plan["question"] and 1 <= len(plan["sub_questions"]) <= 8
     assert [s["id"] for s in plan["sub_questions"]] == [f"Q{i}" for i in range(1, len(plan["sub_questions"]) + 1)]
     assert set(plan["libraries"]) <= {"test", "test-regs"} and plan["candidates"] == ["test", "test-regs"]

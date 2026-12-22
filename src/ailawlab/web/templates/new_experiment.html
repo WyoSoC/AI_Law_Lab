@@ -101,7 +101,7 @@ and repeat them later. Editing the experiment afterwards never changes runs alre
        it (the question, its sub-questions, where to look, what would be enough), which you review and
        may edit before running. One research agent per sub-question then works in parallel, and a lead
        agent writes the answer, every claim cited to a passage, document and library version.</p>
-    {{ research_opts("aw", libraries, "syncJSON()", aw_defaults, web_ready=web_ready) }}
+    {{ research_opts("aw", libraries, "syncJSON()", aw_defaults, research_models, research_default_model, web_ready=web_ready) }}
   </div>
 
   <!-- ───────────── roleplay ───────────── -->
@@ -309,7 +309,8 @@ function buildConfig() {
   if (mode === 'agentic_workflow') {
     const r = resValues('aw');
     const config = {choose_libraries: r.choose_libraries, use_databases: r.use_databases,
-                    use_web: r.use_web, time_limit_minutes: r.time_limit_minutes};
+                    use_web: r.use_web, research_model: r.research_model,
+                    time_limit_minutes: r.time_limit_minutes};
     if (!r.choose_libraries) config.libraries = r.libraries;
     if ((r.use_databases || r.use_web) && r.fetch_library) config.fetch_library = r.fetch_library;
     return config;

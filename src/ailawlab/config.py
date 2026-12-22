@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # Installed models never offered to play a role: any whose name contains one of these
     # (case-insensitive). The Sparks carry uncensored variants for other work.
     hidden_models: list[str] = Field(default=["uncensored", "abliterated"])
+    # Nor any larger than this: a Spark has 121 GB for a model and the context of every
+    # request it serves at once, and one that ran out froze (2026-12-21).
+    max_model_gb: float = 40.0
 
     # Measured 2026-07-23: aggregate throughput on a Spark plateaus at ~16 concurrent
     # requests (~160 tok/s). Beyond that, latency grows linearly while throughput stays
@@ -106,7 +109,8 @@ class Settings(BaseSettings):
     # lead agent writes the answer. Agents decide for themselves when they have enough: the
     # step ceiling and the context share are safety nets, and the run's time limit
     # (adjustable per run) is the only budget. Its last step gets no tools, so it answers.
-    agent_model: str = "qwen3.8:latest"   # planner, research agents and the write-up
+    agent_model: str = "gemma4:latest"    # planner, research agents and the write-up, unless
+                                          # the experiment or the run chooses another
     agent_max_steps: int = 400            # per research agent
     agent_context_tokens: int = 65536
     agent_wrap_up_share: float = 0.85     # past this share of the context, the next step answers

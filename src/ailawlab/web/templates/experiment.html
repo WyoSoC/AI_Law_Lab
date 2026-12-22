@@ -258,7 +258,7 @@
   {% if exp.mode == 'agentic_workflow' %}
   {% from "_research_opts.html" import research_opts %}
   <div class="research-launch">
-    {{ research_opts("net", libraries, "planStale(); syncInputs()", v.launch_defaults, run_only=True, web_ready=web_ready) }}
+    {{ research_opts("net", libraries, "planStale(); syncInputs()", v.launch_defaults, research_models, research_default_model, run_only=True, web_ready=web_ready) }}
   </div>
 
   <h3 class="plan-head opt-head">The plan</h3>
@@ -443,7 +443,7 @@ function buildInputs() {
 // Settings that differ from the experiment's go with this run only; the plan always goes.
 function researchChanges() {
   const r = resValues("net"), out = {};
-  for (const key of ["choose_libraries", "use_databases", "use_web", "time_limit_minutes"])
+  for (const key of ["choose_libraries", "use_databases", "use_web", "research_model", "time_limit_minutes"])
     if (r[key] !== BASE[key]) out[key] = r[key];
   if (!r.choose_libraries && !sameList(r.libraries, BASE.libraries || [])) out.libraries = r.libraries;
   if ((r.use_databases || r.use_web) && r.fetch_library !== BASE.fetch_library) out.fetch_library = r.fetch_library;

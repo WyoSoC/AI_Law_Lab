@@ -25,7 +25,14 @@ from .grounding import SourceLedger
 from .models import chat_models
 from .network_tools import OnlineReader, fetch_library_name, web_search_ready
 from .rag import Libraries, all_run_library_names, pin_libraries, run_library_names, wanted_versions
-from .research import brief_of, candidate_libraries, draft_plan, normalize_plan, research_settings
+from .research import (
+    brief_of,
+    candidate_libraries,
+    check_research_model,
+    draft_plan,
+    normalize_plan,
+    research_settings,
+)
 from .router import get_router
 from .tools import default_registry
 from .tracing import Tracer, run_metrics
@@ -233,8 +240,10 @@ async def _agentic_inputs(exp: dict, inputs: dict) -> dict:
     if not brief:
         raise ValueError("This experiment has no research brief: its description is empty.")
     inputs["brief"] = brief
+    rs = research_settings(exp["config"] or {}, inputs)
+    await check_research_model(rs["research_model"])
+    inputs["research_model"] = rs["research_model"]   # kept with the run, whatever the default becomes
     if inputs.get("plan"):
-        rs = research_settings(exp["config"] or {}, inputs)
         candidates = await candidate_libraries(rs["choose_libraries"], rs["libraries"])
         raw = inputs["plan"] if isinstance(inputs["plan"], dict) else {}
         plan = normalize_plan(raw, candidates, rs["use_databases"], rs["use_web"], brief)
@@ -489,8 +498,9 @@ async def _research_tools(run: dict, ctx: RunContext, config: dict, inputs: dict
             + (f"“{save_to}” ({held} document{'' if held == 1 else 's'} already)" if held
                else f"a new library, “{save_to}”, created with the first document kept"))
     run_id = str(run["id"])
-    await ctx.tracer.note(f"time limit: {rs['time_limit_minutes']} minutes")
+    await ctx.tracer.note(f"model: {rs['research_model']}; time limit: {rs['time_limit_minutes']} minutes")
     ctx.config = {**config, "ledger": ledger, "reader": reader,
+                  "research_model": rs["research_model"],
                   "registry": default_registry(ctx.libraries, ledger, reader),
                   "should_stop": deadline_check(time.monotonic(), rs["time_limit_minutes"],
                                                 lambda: run_id in _stop_requests)}

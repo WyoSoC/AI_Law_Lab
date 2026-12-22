@@ -1,10 +1,12 @@
-"""The chat models a role can be played by: what Ollama has installed on every Spark.
+"""The chat models a role or a study can use: what Ollama has installed on every Spark.
 
 A role-play agent may name its own model, so a run can set, say, qwen3.8 against gemma4,
 or swap them to see whether the outcome follows the model rather than the case. A model
 is offered only when every Spark has it, because the router sends a call to whichever
 Spark frees a slot first, and only when its name matches none of settings.hidden_models
-(the uncensored variants installed for other work). Capabilities come from Ollama's /api/show: a model without
+(the uncensored variants installed for other work) and it is no larger than
+settings.max_model_gb. Research may use those that can call tools and reason
+(research_models). Capabilities come from Ollama's /api/show: a model without
 "thinking" (hermes3) must be called with think off, or Ollama refuses the request.
 """
 from __future__ import annotations
@@ -41,6 +43,10 @@ def hidden(name: str) -> bool:
     return any(h.lower() in name.lower() for h in settings.hidden_models if h)
 
 
+def too_large(tag: dict) -> bool:
+    return (tag.get("size") or 0) / 1e9 > settings.max_model_gb
+
+
 def _describe(name: str, tag: dict, show: dict) -> dict | None:
     caps = show.get("capabilities") or []
     if "completion" not in caps:            # embedding models
@@ -71,6 +77,7 @@ async def chat_models(refresh: bool = False) -> list[dict]:
                 return _cache["models"]
             names = {n for n in set.intersection(*(set(h) for _, h in reachable)) if not hidden(n)}
             base, tags = reachable[0]
+            names = {n for n in names if not too_large(tags[n])}
             shows = await asyncio.gather(*(_show(client, base, n) for n in sorted(names)),
                                          return_exceptions=True)
         models = [m for n, s in zip(sorted(names), shows, strict=True) if isinstance(s, dict)
@@ -78,6 +85,11 @@ async def chat_models(refresh: bool = False) -> list[dict]:
         models.sort(key=lambda m: (m["name"] != settings.chat_model, m["name"]))
         _cache.update(at=time.monotonic(), models=models)
         return models
+
+
+def research_models(models: list[dict]) -> list[dict]:
+    """Those that can do research: the agents call tools, and the planner reasons first. Pure."""
+    return [m for m in models if m.get("tools") and m.get("thinking")]
 
 
 async def model_info(name: str) -> dict | None:

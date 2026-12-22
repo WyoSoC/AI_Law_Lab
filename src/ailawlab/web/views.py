@@ -275,6 +275,8 @@ def experiment_view(exp: dict, runs: list[dict], progress: dict[str, int] | None
                   "CourtListener, the Federal Register, the eCFR, govinfo, SEC EDGAR"),
             _fact("Open web", "allowed" if d["use_web"] else "not allowed",
                   "a search engine (Brave) and any public page"),
+            _fact("Model", d["research_model"].removesuffix(":latest"),
+                  "plans, researches and writes the answer"),
             _fact("Time limit", f"{d['time_limit_minutes']} minutes", "no limit on sources or steps"),
         ]
         if d["use_databases"] or d["use_web"]:

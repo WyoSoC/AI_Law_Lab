@@ -21,6 +21,7 @@ from typing import Any
 
 from .config import settings
 from .db import fetch_all
+from .models import chat_models, research_models
 from .network_tools import clean_urls, permissions, urls_in, web_search_ready
 from .rag import Libraries, LibraryPin, library_names, list_corpora
 from .router import LLMRouter
@@ -43,7 +44,7 @@ def time_limit_minutes(config: dict[str, Any]) -> int:
 def research_settings(config: dict[str, Any], inputs: dict[str, Any] | None = None) -> dict[str, Any]:
     """What a run of an agentic experiment may use, the run's choices over the experiment's:
     whether the planner chooses among all libraries or only named ones, the two outside
-    permissions, the time limit. Pure."""
+    permissions, the model, the time limit. Pure."""
     merged = {**config, **(inputs or {})}
     databases, web = permissions(merged)
     choose = merged.get("choose_libraries")
@@ -55,8 +56,17 @@ def research_settings(config: dict[str, Any], inputs: dict[str, Any] | None = No
         "libraries": named,
         "use_databases": databases,
         "use_web": web,
+        "research_model": str(merged.get("research_model") or "").strip() or settings.agent_model,
         "time_limit_minutes": time_limit_minutes(merged),
     }
+
+
+async def check_research_model(name: str) -> None:
+    """Refuse a model research cannot use. When no Spark has answered for its models there is
+    nothing to check against, and the run itself will say what is wrong."""
+    offered = {m["name"] for m in research_models(await chat_models())}
+    if offered and name not in offered:
+        raise ValueError(f"{name} is not one of the lab's research models. Choose another under Model.")
 
 
 def brief_of(exp: dict[str, Any], inputs: dict[str, Any] | None = None) -> str:
@@ -228,7 +238,7 @@ async def draft_plan(router: LLMRouter, brief: str, settings_: dict[str, Any],
         outside=_outside_text(databases, web), max_sub=settings.research_max_sub_questions,
         look_in_extra=extra)
     t0 = time.monotonic()
-    res = await router.chat([{"role": "user", "content": prompt}], model=settings.agent_model,
+    res = await router.chat([{"role": "user", "content": prompt}], model=settings_["research_model"],
                             think=True, format=PLAN_SCHEMA, num_ctx=32768, temperature=0.2,
                             options={"num_predict": 6000}, timeout=600)
     try:
@@ -239,7 +249,7 @@ async def draft_plan(router: LLMRouter, brief: str, settings_: dict[str, Any],
                           databases, web, brief)
     plan["profiles"] = profiles
     plan["candidates"] = [p["name"] for p in profiles]
-    plan["model"] = settings.agent_model
+    plan["model"] = settings_["research_model"]
     plan["drafted_in_s"] = round(time.monotonic() - t0, 1)
     plan["web_unavailable"] = settings_["use_web"] and not web_search_ready()
     return plan

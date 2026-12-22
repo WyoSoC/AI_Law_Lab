@@ -92,13 +92,14 @@ def test_document_and_agentic_experiment_views():
     assert both["facts"][0] == {"label": "Libraries", "value": "“cases”, “regs”",
                                 "note": "only these may be searched"}
     assert both["launch_defaults"] == {"choose_libraries": False, "libraries": ["cases", "regs"],
+                                       "research_model": "gemma4:latest",
                                        "use_databases": True, "use_web": False,
                                        "time_limit_minutes": 120, "fetch_library": "jurisprudence",
                                        "own_library": "Fetched: Treaties"}
     new = experiment_view({"mode": "agentic_workflow", "name": "S", "config": {"choose_libraries": True}},
                           [], now=NOW)
     assert [f["value"] for f in new["facts"]] == ["the planner chooses", "not allowed", "not allowed",
-                                                   "120 minutes"]
+                                                   "gemma4", "120 minutes"]
     doc_only = experiment_view({"mode": "document_analysis", "config": {}}, [], now=NOW)
     assert "allow_network" not in doc_only["launch_defaults"]
     none = experiment_view({"mode": "document_analysis", "config": {"libraries": []}}, [], now=NOW)

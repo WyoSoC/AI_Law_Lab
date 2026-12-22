@@ -34,7 +34,7 @@ from .. import (
 from ..config import settings
 from ..db import close_pool, fetch_all, fetch_one, get_pool
 from ..graphs.roleplay_policy import ESTIMATE
-from ..models import chat_models
+from ..models import chat_models, research_models
 from ..network_tools import web_search_ready
 from ..rag import Corpus
 from ..router import get_router
@@ -309,6 +309,7 @@ async def new_experiment_form(request: Request):
         "web_ready": web_search_ready(),
         "models": await chat_models(),
         "default_model": settings.chat_model,
+        **await _research_model_choices(),
     })
 
 
@@ -381,7 +382,14 @@ async def experiment_detail(request: Request, experiment_id: str):
         "library_versions": await _library_versions(),
         "web_ready": web_search_ready(),
         **(await _seating_choices(request) if exp["mode"] == "roleplay" else {}),
+        **(await _research_model_choices() if exp["mode"] == "agentic_workflow" else {}),
     })
+
+
+async def _research_model_choices() -> dict:
+    """The models a study can be researched with, and the one it uses unless told otherwise."""
+    return {"research_models": research_models(await chat_models()),
+            "research_default_model": settings.agent_model}
 
 
 async def _seating_choices(request: Request) -> dict:
@@ -416,6 +424,10 @@ async def draft_research_plan(request: Request, experiment_id: str):
     if not brief:
         raise HTTPException(409, "This experiment has no research brief: its description is empty.")
     rs = research.research_settings(exp["config"] or {}, body)
+    try:
+        await research.check_research_model(rs["research_model"])
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
     job = research.start_draft(await get_router(), brief, rs, str(body.get("document_title") or ""),
                                str(body.get("document_text") or ""))
     return {"job": job}

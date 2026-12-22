@@ -1,9 +1,9 @@
 {#- What an agentic study may use, shared by the builder (prefix "aw") and the launch form
     (prefix "net", run_only): which libraries the planner may choose from, the two outside
-    permissions, the library what is read gets saved to, and the time limit. `d` holds the
+    permissions, the library what is read gets saved to, the model, and the time limit. `d` holds the
     starting values (views.experiment_view's launch_defaults). -#}
 {% from "_library_picker.html" import library_picker %}
-{% macro research_opts(p, libraries, on_change, d, run_only=False, web_ready=True) %}
+{% macro research_opts(p, libraries, on_change, d, models, default_model, run_only=False, web_ready=True) %}
 <section class="opt-group" aria-labelledby="{{ p }}_h_libs">
 <h3 class="opt-head" id="{{ p }}_h_libs">Libraries</h3>
 <p class="opt-lead">Which of the lab's libraries the agents search first.</p>
@@ -66,6 +66,19 @@
   </datalist>
   <p class="hint" id="{{ p }}_fetch_status" aria-live="polite"></p>
 </div>
+</section>
+
+<section class="opt-group" aria-labelledby="{{ p }}_h_model">
+<h3 class="opt-head" id="{{ p }}_h_model">Model</h3>
+<p class="opt-lead">Which AI model plans the research, does it, and writes the answer.</p>
+<label for="{{ p }}_model" class="sr-only">Model</label>
+<select id="{{ p }}_model" onchange="{{ on_change }}" style="max-width:24rem">
+  {% for m in models %}<option value="{{ m.name }}"{% if m.name == d.research_model %} selected{% endif %}>{{ m.name|replace(':latest', '') }}{% if m.params %} &middot; {{ m.params }}{% endif %}{% if m.name == default_model %} (lab default){% endif %}</option>
+  {% endfor %}
+  {% if d.research_model not in models|map(attribute='name')|list %}<option value="{{ d.research_model }}" selected>{{ d.research_model|replace(':latest', '') }} (not available now)</option>{% endif %}
+</select>
+<p class="hint">Larger models may reason more carefully but take longer.{% if run_only %} Starts as the
+   experiment's setting; a change applies to this run only.{% endif %}</p>
 </section>
 
 <section class="opt-group" aria-labelledby="{{ p }}_h_time">

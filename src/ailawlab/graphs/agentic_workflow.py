@@ -188,7 +188,7 @@ async def investigate(ctx, state: AgenticState, sub: dict[str, Any]) -> dict[str
                 "\n\nPassages you have been given, to cite by number:\n" + passage_index(seen)
                 if seen else "")})
         res = await ctx.router.chat(
-            messages, model=settings.agent_model,
+            messages, model=ctx.opt("research_model") or settings.agent_model,
             tools=None if last else registry.schemas(), think=not write_now,
             num_ctx=settings.agent_context_tokens, temperature=0.2,
             options={"num_predict": 8000 if last else 4000}, timeout=900)
@@ -319,7 +319,7 @@ async def write_up_node(state: AgenticState, config: RunnableConfig) -> dict:
         findings="\n\n".join(f"{f['id']}. {f['question']}\n{f['text']}" for f in findings),
         passages=_cited_passages(ledger, findings))
     res = await ctx.router.chat(
-        [{"role": "user", "content": prompt}], model=settings.agent_model, think=True,
+        [{"role": "user", "content": prompt}], model=ctx.opt("research_model") or settings.agent_model, think=True,
         num_ctx=settings.agent_context_tokens, temperature=0.2,
         options={"num_predict": 8000}, timeout=1200)
     event_id = await ctx.tracer.llm_call(res, node="write_up", agent_id="lead",

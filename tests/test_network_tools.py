@@ -234,6 +234,7 @@ def test_the_experiment_page_shows_what_a_study_may_use():
                          "config": {"use_databases": True, "use_web": False, "time_limit_minutes": 45}}, [])
     facts = {f["label"]: f["value"] for f in v["facts"]}
     assert facts == {"Libraries": "the planner chooses", "Legal databases": "allowed",
+                     "Model": "gemma4",
                      "Open web": "not allowed", "Time limit": "45 minutes",
                      "Keeps copies in": "“Fetched: Study”"}
     assert v["launch_defaults"]["choose_libraries"] and v["launch_defaults"]["own_library"] == "Fetched: Study"

@@ -106,12 +106,13 @@ anyway ("To: / From: / Date:", "[Your Name]") is removed from the stored answer,
 in the trace, which keeps the reply as written.
 
 **`agentic_workflow`** — planned research from a brief (the experiment's description). Before
-each run a planner (`research.py`, qwen3.8) profiles every library it may use (what it holds, and a
+each run a planner (`research.py`) profiles every library it may use (what it holds, and a
 trial search against the brief) and drafts a plan: the research question, sub-questions, which
 libraries to search, where each sub-question should start, and what would be enough. The
 researcher reviews and edits the plan on the launch form; the run then gives each sub-question its
 own research agent, several working in parallel, and a lead agent writes the answer from their
-findings. Agents have no budget on sources or steps: older tool results shrink in their context
+findings. One model does all three (gemma4 unless the experiment, or a run at launch, chooses
+another under "Model"); the run records which. Agents have no budget on sources or steps: older tool results shrink in their context
 while their own notes stay whole, so they can keep reading. The run's time limit (default 2 hours,
 set per run) and a Stop button end research early; the answer is still written from what was
 found. Two permissions, both off by default: **legal databases** (CourtListener, Federal Register,

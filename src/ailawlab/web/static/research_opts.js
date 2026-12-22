@@ -30,7 +30,7 @@ function netStatus(p) {
       + ` a new library, “${name}”, with the first document kept.`;
 }
 
-// {choose_libraries, libraries, use_databases, use_web, fetch_library, time_limit_minutes}
+// {choose_libraries, libraries, use_databases, use_web, fetch_library, research_model, time_limit_minutes}
 function resValues(p) {
   const choose = document.querySelector(`input[name="${p}_libmode"][value="choose"]`).checked;
   const libs = [...document.querySelectorAll(`#${p}_libs input[type=checkbox]:checked`)].map(i => i.value);
@@ -39,5 +39,6 @@ function resValues(p) {
           use_databases: document.getElementById(`${p}_db`).checked,
           use_web: document.getElementById(`${p}_web`).checked,
           fetch_library: netFetchName(p),
+          research_model: document.getElementById(`${p}_model`).value,
           time_limit_minutes: Math.max(5, Math.min(1440, isNaN(n) ? 120 : n))};
 }
