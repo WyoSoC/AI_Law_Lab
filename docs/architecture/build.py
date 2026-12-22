@@ -100,9 +100,9 @@ ROWS = [
                    "model time"]},
     ]},
     {"id": "cluster", "label": "Cluster", "h": 32, "boxes": [
-        {"id": "spark3", "kind": "hw", "title": "test-spark3 · NVIDIA DGX Spark",
+        {"id": "spark3", "kind": "hw", "title": "sqt-015 · NVIDIA DGX Spark",
          "lines": ["Ollama · gemma4 (chat) · nomic-embed-text (embeddings)"]},
-        {"id": "spark4", "kind": "hw", "title": "test-spark4 · NVIDIA DGX Spark",
+        {"id": "spark4", "kind": "hw", "title": "sqt-016 · NVIDIA DGX Spark",
          "lines": ["Ollama · gemma4 (chat) · nomic-embed-text (embeddings)"]},
     ]},
     {"id": "record", "label": "Record", "h": 46, "boxes": [

@@ -19,7 +19,7 @@ Users ──▶ Web interface ──▶ Experiment manager
                                   │
                     ┌─────────────┴─────────────┐
                     ▼                           ▼
-              test-spark3                  test-spark4
+                sqt-015                     sqt-016
                                   │
               ┌───────────────────┼───────────────────┐
               ▼                   ▼                   ▼
@@ -50,7 +50,7 @@ Two DGX Spark units (NVIDIA GB10, 20 cores, 121 GB unified memory, 3.7 TB disk e
 serve `gemma4:latest` — 8B parameters, Q4_K_M, 128K context, with vision, audio, tools,
 and thinking capabilities.
 
-**Reach them by Tailscale hostname only.** `test-spark3` and `test-spark4` are routable
+**Reach them by Tailscale hostname only.** `sqt-015` and `sqt-016` are routable
 from the orchestrator; their lab-subnet addresses `10.99.252.31/.32` are not.
 
 ### The concurrency ceiling
@@ -106,7 +106,7 @@ anyway ("To: / From: / Date:", "[Your Name]") is removed from the stored answer,
 in the trace, which keeps the reply as written.
 
 **`agentic_workflow`** — planned research from a brief (the experiment's description). Before
-each run a planner (`research.py`, qwen3.6) profiles every library it may use (what it holds, and a
+each run a planner (`research.py`, qwen3.8) profiles every library it may use (what it holds, and a
 trial search against the brief) and drafts a plan: the research question, sub-questions, which
 libraries to search, where each sub-question should start, and what would be enough. The
 researcher reviews and edits the plan on the launch form; the run then gives each sub-question its
@@ -150,7 +150,7 @@ before assessment, and the assessor sees each party's bottom line so it can chec
 anyone gave in past it or leaked a confidential fact.
 
 **Who plays each role.** Each role is played by the lab's default model (`chat_model`) unless
-it names its own (`model`, the "Model" section of an agent file), so a run can set qwen3.6
+it names its own (`model`, the "Model" section of an agent file), so a run can set qwen3.8
 against gemma4, or swap them between runs to see whether the outcome follows the model. The
 launch form lists the chat models installed on every Spark (`models.py`), leaving out any whose
 name matches `hidden_models` (uncensored and abliterated variants); a model without
@@ -198,15 +198,15 @@ Will go as far as 24 months of fees; walks away from uncapped indemnification.
 The Provider's insurer refuses to cover uncapped indemnities.
 
 ## Model
-qwen3.6
+qwen3.8
 
 ## Case files
 - provider-contract-file
 ```
 
 The other sections are `Background`, `Demeanor` and `Priorities`. Only the name is
-required. `Model` is the model that plays the person, by its short name (`qwen3.6` means
-`qwen3.6:latest`); the lab's default, gemma4, is the same as leaving it out or writing
+required. `Model` is the model that plays the person, by its short name (`qwen3.8` means
+`qwen3.8:latest`); the lab's default, gemma4, is the same as leaving it out or writing
 "Default". `Case files` are the private libraries they can search ("None", or left out: none).
 Templates and every downloaded agent or experiment file show both, with the defaults when
 unset. Headings match case-insensitively and by common synonyms ("Goal", "Walk-away

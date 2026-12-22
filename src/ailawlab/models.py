@@ -1,6 +1,6 @@
 """The chat models a role can be played by: what Ollama has installed on every Spark.
 
-A role-play agent may name its own model, so a run can set, say, qwen3.6 against gemma4,
+A role-play agent may name its own model, so a run can set, say, qwen3.8 against gemma4,
 or swap them to see whether the outcome follows the model rather than the case. A model
 is offered only when every Spark has it, because the router sends a call to whichever
 Spark frees a slot first, and only when its name matches none of settings.hidden_models

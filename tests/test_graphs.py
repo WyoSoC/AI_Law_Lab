@@ -240,7 +240,7 @@ async def test_roleplay_case_files_stay_private_until_cited():
 
 async def test_a_person_takes_turns_while_the_agents_wait():
     """One role is played by a person (here a task standing in for them) and the other by
-    qwen3.6: the run waits for the person to be ready and for each of their turns."""
+    qwen3.8: the run waits for the person to be ready and for each of their turns."""
     import asyncio
 
     from ailawlab import seats
@@ -249,7 +249,7 @@ async def test_a_person_takes_turns_while_the_agents_wait():
         "Person in the loop (test)", "roleplay",
         config={"libraries": ["test"], "max_turns": 4, "word_limit": 120, "agents": [
             {"id": "provider", "name": "Dana Reyes", "role": "counsel for the Provider",
-             "goal": "Cap indemnification at 12 months of fees.", "model": "qwen3.6:latest"},
+             "goal": "Cap indemnification at 12 months of fees.", "model": "qwen3.8:latest"},
             {"id": "client", "name": "Sam Okafor", "role": "counsel for the Client",
              "played_by": "person"},
         ]},
@@ -285,7 +285,7 @@ async def test_a_person_takes_turns_while_the_agents_wait():
     assert set(by) == {"provider", "client"} and said
     client = next(t for t in result["transcript"] if t["agent_id"] == "client")
     assert client["played_by"] == "Local developer" and client["private_notes"] is None
-    assert by["provider"]["model"] == "qwen3.6:latest"
+    assert by["provider"]["model"] == "qwen3.8:latest"
     cast = {a["id"]: a for a in result["cast"]}
     assert cast["client"]["bottom_line"] == "No cap below 24 months of fees."
     # The person was given no memory: they remember for themselves.

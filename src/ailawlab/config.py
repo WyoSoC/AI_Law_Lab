@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     # --- inference tier -------------------------------------------------
     # Tailscale hostnames. The 10.99.252.x lab addresses are NOT routable from
     # the orchestrator, so they must never appear here.
-    spark_hosts: list[str] = Field(default=["test-spark3", "test-spark4"])
+    spark_hosts: list[str] = Field(default=["sqt-015", "sqt-016"])
     ollama_port: int = 11434
 
     chat_model: str = "gemma4:latest"
@@ -106,7 +106,7 @@ class Settings(BaseSettings):
     # lead agent writes the answer. Agents decide for themselves when they have enough: the
     # step ceiling and the context share are safety nets, and the run's time limit
     # (adjustable per run) is the only budget. Its last step gets no tools, so it answers.
-    agent_model: str = "qwen3.6:latest"   # planner, research agents and the write-up
+    agent_model: str = "qwen3.8:latest"   # planner, research agents and the write-up
     agent_max_steps: int = 400            # per research agent
     agent_context_tokens: int = 65536
     agent_wrap_up_share: float = 0.85     # past this share of the context, the next step answers

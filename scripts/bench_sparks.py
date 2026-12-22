@@ -8,7 +8,7 @@ measures the queue rather than the model.
 
 Usage:
     python scripts/bench_sparks.py                      # both hosts, default levels
-    python scripts/bench_sparks.py --host test-spark3 --levels 1,4,16,32,50
+    python scripts/bench_sparks.py --host sqt-015 --levels 1,4,16,32,50
 """
 from __future__ import annotations
 
